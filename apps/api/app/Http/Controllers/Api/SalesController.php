@@ -16,6 +16,7 @@ use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SalesController extends Controller
 {
@@ -212,5 +213,70 @@ class SalesController extends Controller
 
             return response()->json($payment->load(['installment', 'client.person']), 201);
         });
+    }
+
+    public function destroyReservation(Reservation $reservation)
+    {
+        if (PaymentPlan::query()->where('reservation_id', $reservation->id)->exists()) {
+            throw ValidationException::withMessages([
+                'reservation' => ['No se puede eliminar: la separación ya tiene plan de pagos. Elimínalo primero en Tesorería → Pagos.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($reservation) {
+            $lotId = $reservation->lot_id;
+            Payment::query()->where('reservation_id', $reservation->id)->delete();
+            $reservation->delete();
+            $this->refreshLotStatus($lotId);
+
+            return response()->json(['ok' => true]);
+        });
+    }
+
+    public function destroyPaymentPlan(PaymentPlan $paymentPlan)
+    {
+        if (\App\Models\Contract::query()->where('payment_plan_id', $paymentPlan->id)->exists()) {
+            throw ValidationException::withMessages([
+                'plan' => ['No se puede eliminar: hay un contrato vinculado. Revísalo en Contratos.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($paymentPlan) {
+            $lotId = $paymentPlan->lot_id;
+            $installmentIds = $paymentPlan->installments()->pluck('id');
+            Payment::query()->whereIn('installment_id', $installmentIds)->delete();
+            $paymentPlan->delete();
+            $this->refreshLotStatus($lotId);
+
+            return response()->json(['ok' => true]);
+        });
+    }
+
+    private function refreshLotStatus(int $lotId): void
+    {
+        $lot = Lot::query()->find($lotId);
+        if (! $lot) {
+            return;
+        }
+
+        $hasPlan = PaymentPlan::query()->where('lot_id', $lotId)->exists();
+        $hasActiveReservation = Reservation::query()
+            ->where('lot_id', $lotId)
+            ->where('status', ReservationStatus::Active)
+            ->exists();
+
+        if ($hasPlan) {
+            $lot->update(['status' => LotStatus::InProcess]);
+
+            return;
+        }
+
+        if ($hasActiveReservation) {
+            $lot->update(['status' => LotStatus::Reserved]);
+
+            return;
+        }
+
+        $lot->update(['status' => LotStatus::Available]);
     }
 }

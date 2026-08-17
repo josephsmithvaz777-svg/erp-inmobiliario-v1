@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { api, money } from "@/lib/api";
 
 type Installment = { id: number; number: number; type: string; due_date: string; amount: string; paid_amount: string; status: string };
@@ -16,6 +17,7 @@ export default function PagosPage() {
   const [lots, setLots] = useState<Lot[]>([]);
   const [planForm, setPlanForm] = useState({ client_id: "", lot_id: "", total_amount: "35000", down_payment: "5000", installment_count: "10" });
   const [payForm, setPayForm] = useState({ installment_id: "", amount: "", method: "yape" });
+  const [error, setError] = useState("");
 
   async function load() {
     setPlans((await api<{ data: Plan[] }>("/payment-plans")).data);
@@ -32,6 +34,17 @@ export default function PagosPage() {
     load();
   }
 
+  async function removePlan(id: number, label: string) {
+    if (!confirm(`¿Eliminar el plan de pagos de ${label}? Se borrarán cuotas y pagos registrados.`)) return;
+    setError("");
+    try {
+      await api(`/payment-plans/${id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar");
+    }
+  }
+
   async function pay(e: FormEvent) {
     e.preventDefault();
     await api("/payments", { method: "POST", body: JSON.stringify({ installment_id: Number(payForm.installment_id), amount: Number(payForm.amount), method: payForm.method }) });
@@ -44,6 +57,7 @@ export default function PagosPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-extrabold">Tesorería · cuotas y pagos</h1>
+      {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       <form onSubmit={createPlan} className="card grid gap-2 p-4 md:grid-cols-5">
         <select className="rounded-xl border border-[var(--line)] px-3 py-2" value={planForm.client_id} onChange={(e) => setPlanForm({ ...planForm, client_id: e.target.value })}>
           <option value="">Cliente</option>
@@ -73,7 +87,16 @@ export default function PagosPage() {
       </form>
       {plans.map((plan) => (
         <div key={plan.id} className="card p-4">
-          <p className="font-semibold">{plan.client?.person.first_name} · {plan.lot?.code} · {money(plan.total_amount)}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold">{plan.client?.person.first_name} {plan.client?.person.last_name} · {plan.lot?.code} · {money(plan.total_amount)}</p>
+            <button
+              type="button"
+              onClick={() => removePlan(plan.id, `${plan.client?.person.first_name} ${plan.lot?.code}`)}
+              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600"
+            >
+              <Trash2 size={14} /> Eliminar plan
+            </button>
+          </div>
           <div className="mt-3 grid gap-2 md:grid-cols-4">
             {plan.installments.map((i) => (
               <div key={i.id} className={`lot lot-${i.status === "overdue" ? "reserved" : i.status === "paid" ? "available" : "sold"}`}>

@@ -52,7 +52,10 @@ export function LotMap({ projectId }: { projectId: number }) {
   const [draft, setDraft] = useState<Point[]>([]);
   const [activeLotId, setActiveLotId] = useState<number | "new">("new");
   const [newCode, setNewCode] = useState("");
+  const [newPrice, setNewPrice] = useState("35000");
   const [blockId, setBlockId] = useState<number | "">("");
+  const [editCode, setEditCode] = useState("");
+  const [editPrice, setEditPrice] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [planSrc, setPlanSrc] = useState<string | null>(null);
@@ -194,17 +197,23 @@ export function LotMap({ projectId }: { projectId: number }) {
     };
   }
 
+  useEffect(() => {
+    if (!selected) return;
+    setEditCode(selected.code.replace(/^LT-/i, ""));
+    setEditPrice(String(selected.price ?? ""));
+  }, [selected]);
+
   async function savePolygon(lotId: number | "new", polygon: Point[]) {
     if (lotId === "new") {
       const code = newCode.trim();
       if (!blockId || !code) {
-        setError("Elige manzana y escribe el número de lote (ej. 01).");
+        setError("Elige manzana, número de lote y precio.");
         return;
       }
       const lotCode = /^LT-/i.test(code) ? code.toUpperCase() : `LT-${code.padStart(2, "0")}`;
       await api(`/blocks/${blockId}/lots`, {
         method: "POST",
-        body: JSON.stringify({ code: lotCode, price: 0, polygon }),
+        body: JSON.stringify({ code: lotCode, price: Number(newPrice) || 0, polygon }),
       });
       setNewCode("");
     } else {
@@ -212,6 +221,33 @@ export function LotMap({ projectId }: { projectId: number }) {
     }
     setDraft([]);
     await load();
+  }
+
+  async function saveLotEdits() {
+    if (!selected) return;
+    const code = editCode.trim();
+    if (!code) {
+      setError("Escribe el número de lote.");
+      return;
+    }
+    const lotCode = /^LT-/i.test(code) ? code.toUpperCase() : `LT-${code.padStart(2, "0")}`;
+    await api(`/lots/${selected.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ code: lotCode, price: Number(editPrice) || 0 }),
+    });
+    setError("");
+    await load();
+  }
+
+  async function deleteLot(id: number) {
+    if (!confirm("¿Eliminar este lote del inventario?")) return;
+    try {
+      await api(`/lots/${id}`, { method: "DELETE" });
+      if (selectedId === id) setSelectedId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar");
+    }
   }
 
   async function onStageClick(e: React.MouseEvent) {
@@ -325,6 +361,8 @@ export function LotMap({ projectId }: { projectId: number }) {
               )}
               <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Número de lote</label>
               <input className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-1.5" placeholder="Ej. 01, 02, 15…" value={newCode} onChange={(e) => setNewCode(e.target.value)} />
+              <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Precio (S/)</label>
+              <input type="number" min={0} className="mt-1 w-full rounded-lg border border-[var(--line)] px-2 py-1.5" placeholder="35000" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
               <p className="mt-1 text-[10px] text-[var(--muted)]">Se guardará como LT-01, LT-02, etc.</p>
             </>
           )}
@@ -429,18 +467,28 @@ export function LotMap({ projectId }: { projectId: number }) {
       </div>
 
       {selected && (
-        <div className="plan-popup absolute left-1/2 top-28 z-30 w-72 -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="plan-popup absolute left-1/2 top-28 z-30 w-80 -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div className="h-24 bg-gradient-to-r from-emerald-400 to-lime-300" />
           <div className="p-4">
             <p className="text-xs uppercase tracking-wide text-[var(--muted)]">{selected.blockName} · {selected.stageName}</p>
-            <p className="text-lg font-extrabold">Lote {selected.code}</p>
-            <p className="text-sm">{money(selected.price)} · {selected.area_m2 ?? "—"} m²</p>
-            <p className="mt-1 text-sm font-semibold" style={{ color: PLAN_STROKE[selected.status] }}>{STATUS_LABEL[selected.status]}</p>
-            <div className="mt-3 flex gap-2">
-              <Link href="/ventas/separaciones" className="flex-1 rounded-xl bg-orange-500 py-2 text-center text-sm font-semibold text-white">Ver detalle</Link>
-              {mode !== "view" && (
-                <button onClick={() => clearPolygon(selected.id)} className="rounded-xl border border-[var(--line)] px-3"><Trash2 size={16} /></button>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] font-semibold uppercase text-[var(--muted)]">Lote</label>
+                <input className="mt-0.5 w-full rounded-lg border border-[var(--line)] px-2 py-1.5 text-sm" value={editCode} onChange={(e) => setEditCode(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-[10px] font-semibold uppercase text-[var(--muted)]">Precio S/</label>
+                <input type="number" min={0} className="mt-0.5 w-full rounded-lg border border-[var(--line)] px-2 py-1.5 text-sm" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} />
+              </div>
+            </div>
+            <p className="mt-2 text-sm font-semibold" style={{ color: PLAN_STROKE[selected.status] }}>{STATUS_LABEL[selected.status]}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={saveLotEdits} className="flex-1 rounded-xl bg-teal-700 py-2 text-sm font-semibold text-white">Guardar</button>
+              <Link href="/ventas/separaciones" className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white">Ventas</Link>
+              {selected.polygon && (
+                <button type="button" onClick={() => clearPolygon(selected.id)} className="rounded-xl border border-[var(--line)] px-3 py-2 text-xs" title="Quitar trazo del plano">Quitar trazo</button>
               )}
+              <button type="button" onClick={() => deleteLot(selected.id)} className="rounded-xl border border-red-200 px-3 py-2 text-red-600" title="Eliminar lote"><Trash2 size={16} /></button>
             </div>
           </div>
         </div>
