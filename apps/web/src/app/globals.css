@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #eef2f6;
+  --bg-elev: #ffffff;
+  --bg-soft: #f7f9fc;
+  --line: #e2e8f0;
+  --ink: #1e293b;
+  --muted: #64748b;
+  --accent: #0f766e;
+  --accent-2: #1d4e89;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --ok: #15803d;
+  --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+}
+
+html.dark {
+  --bg: #0f172a;
+  --bg-elev: #1e293b;
+  --bg-soft: #162033;
+  --line: #334155;
+  --ink: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #2dd4bf;
+  --accent-2: #7dd3fc;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-manrope);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-manrope), "Segoe UI", sans-serif;
+}
+
+button, input, select, textarea { font: inherit; }
+
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.kpi {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+
+.lot {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lot-available { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.lot-reserved { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.lot-sold { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.lot-in_process { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+.lot-cancelled { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+
+html.dark .lot-available { background: #064e3b; color: #6ee7b7; }
+html.dark .lot-reserved { background: #7c2d12; color: #fdba74; }
+html.dark .lot-sold { background: #1e3a8a; color: #93c5fd; }
+html.dark .lot-in_process { background: #4c1d95; color: #c4b5fd; }
+
+.plan-stage {
+  background:
+    radial-gradient(circle at 20% 20%, #e8edf3 0, transparent 42%),
+    radial-gradient(circle at 80% 80%, #dbe7ef 0, transparent 40%),
+    #eef2f6;
+}
+
+.plan-popup {
+  animation: plan-pop 160ms ease-out;
+}
+
+@keyframes plan-pop {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
